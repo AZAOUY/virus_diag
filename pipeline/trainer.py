@@ -18,13 +18,19 @@ class Trainer:
         self.threshold = threshold
         self.builder = VirusModelBuilder()
 
-    def build_system(self, model, name=None):
-        """Construit un VirusDiagnosisSystem complet pour un modèle donné."""
+    def build_system(self, model, name=None, optimizer=None):
+        """Construit un VirusDiagnosisSystem complet pour un modèle donné.
+
+        optimizer : stratégie d'optimisation (pattern Strategy), optionnelle.
+        """
+        self.builder = (self.builder
+                        .load_data(self.data_path, target=self.target)
+                        .split_data(test_size=self.test_size, seed=self.seed)
+                        .preprocess()
+                        .set_model(model))
+        if optimizer is not None:
+            self.builder.set_optimizer(optimizer)
         system = (self.builder
-                  .load_data(self.data_path, target=self.target)
-                  .split_data(test_size=self.test_size, seed=self.seed)
-                  .preprocess()
-                  .set_model(model)
                   .set_threshold(self.threshold)
                   .train()
                   .evaluate()
@@ -34,7 +40,13 @@ class Trainer:
         return system
 
     def run(self, models, metric="f1"):
-        """Construit un système par modèle et retourne (meilleur, tous)."""
-        systems = {name: self.build_system(model, name) for name, model in models.items()}
+        """Construit un système par modèle et retourne (meilleur, tous).
+
+        models : {nom: modèle} ou {nom: (modèle, stratégie_d_optimisation)}
+        """
+        systems = {}
+        for name, entry in models.items():
+            model, optimizer = entry if isinstance(entry, tuple) else (entry, None)
+            systems[name] = self.build_system(model, name, optimizer)
         best = max(systems.values(), key=lambda s: s.metrics[metric])
         return best, systems

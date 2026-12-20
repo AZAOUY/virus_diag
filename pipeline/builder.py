@@ -15,6 +15,7 @@ class VirusModelBuilder:
                   .split_data(test_size=0.2)
                   .preprocess()
                   .set_model(LogisticRegression())
+                  .set_optimizer(Adam(lr=0.05))   # Strategy (optionnel)
                   .train()
                   .evaluate()
                   .build())
@@ -55,6 +56,15 @@ class VirusModelBuilder:
     # --- étape 4 : choix du modèle -------------------------------------------
     def set_model(self, model):
         self._model = model
+        self._trained = False
+        return self
+
+    def set_optimizer(self, optimizer):
+        """Pattern Strategy : choisit l'algorithme d'optimisation du modèle."""
+        self._require(self._model, "set_model()")
+        if not hasattr(self._model, "optimizer"):
+            raise ValueError(f"{type(self._model).__name__} n'utilise pas d'optimiseur.")
+        self._model.optimizer = optimizer
         self._trained = False
         return self
 

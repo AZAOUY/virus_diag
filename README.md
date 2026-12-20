@@ -37,7 +37,9 @@ python -m pytest                  # tests
 - on évite qu'une manipulation du prédicteur modifie les paramètres du modèle (encapsulation) ;
 - chaque partie se teste séparément.
 
-## Chapitre 9 : Design Pattern Builder
+## Chapitre 9 : Design Patterns Builder et Strategy
+
+### Pattern Builder
 
 **Problème** : la construction du pipeline IA était écrite en procédural (chargement, split, prétraitement, entraînement, évaluation, sauvegarde enchaînés à la main) : couplage fort, étapes difficiles à tester séparément, code peu lisible et peu extensible.
 
@@ -64,4 +66,24 @@ print(system.diagnose({"age": 40, "temperature": 39.2, "cough": 1,
                        "fatigue": 1, "oxygen_saturation": 93, "crp": 40}))
 ```
 
-**Bénéfices** : chaque étape est isolée et testable, ajouter une étape ou un modèle ne touche pas le reste, le code client se lit comme la description du pipeline.
+**Bénéfices du Builder** : chaque étape est isolée et testable, ajouter une étape ou un modèle ne touche pas le reste, le code client se lit comme la description du pipeline.
+
+### Pattern Strategy
+
+**Problème** : l'algorithme d'optimisation (descente de gradient) était figé dans une seule classe ; essayer un autre algorithme aurait obligé à modifier les modèles.
+
+**Mise en place** (`core/optimizer.py`) :
+- **Stratégie abstraite** `OptimizerStrategy` : interface commune `update(params, grads)`.
+- **Stratégies concrètes** : `GradientDescent`, `Momentum`, `Adam`.
+- **Contexte** : `LogisticRegression` et `NeuralNetwork` reçoivent une stratégie (`optimizer=`) et lui délèguent la mise à jour de leurs poids, sans connaître l'algorithme.
+- **Lien avec le Builder** : l'étape `set_optimizer()` de `VirusModelBuilder` permet de choisir la stratégie au moment de la construction ; `main.py` compare plusieurs couples modèle / optimiseur.
+
+```python
+system = (VirusModelBuilder()
+          .load_data("data/patient_data.csv").split_data().preprocess()
+          .set_model(NeuralNetwork())
+          .set_optimizer(Adam(lr=0.01))     # on change de stratégie ici
+          .train().evaluate().build())
+```
+
+**Bénéfices du Strategy** : ajouter un nouvel optimiseur = ajouter une classe, sans toucher aux modèles (principe ouvert/fermé) ; les stratégies sont interchangeables à l'exécution et testées séparément (`tests/test_strategy.py`).
